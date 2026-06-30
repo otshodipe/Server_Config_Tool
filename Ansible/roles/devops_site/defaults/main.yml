@@ -1,0 +1,16 @@
+---
+devops_site_web_root: /var/www/html
+devops_site_index_path: "{{ devops_site_web_root }}/index.html"
+devops_site_service_name: apache2
+devops_site_manage_service: true
+
+devops_site_install_minikube: true
+devops_site_minikube_version: latest
+devops_site_kubectl_version_url: https://dl.k8s.io/release/stable.txt
+devops_site_kubernetes_arch_map:
+  x86_64: amd64
+  amd64: amd64
+  aarch64: arm64
+  arm64: arm64
+devops_site_kubernetes_arch: "{{ devops_site_kubernetes_arch_map.get(ansible_facts.architecture, 'amd64') }}"
+devops_site_minikube_url: "https://storage.googleapis.com/minikube/releases/{{ devops_site_minikube_version }}/minikube-linux-{{ devops_site_kubernetes_arch }}"

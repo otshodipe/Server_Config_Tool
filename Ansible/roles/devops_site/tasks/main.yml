@@ -1,0 +1,64 @@
+---
+- name: Update apt package cache for Kubernetes tooling
+  ansible.builtin.apt:
+    update_cache: true
+    cache_valid_time: 3600
+  when: devops_site_install_minikube | bool
+
+- name: Install Minikube and kubectl dependencies
+  ansible.builtin.apt:
+    name:
+      - apt-transport-https
+      - ca-certificates
+      - conntrack
+      - curl
+      - socat
+    state: present
+  when: devops_site_install_minikube | bool
+
+- name: Download Minikube binary
+  ansible.builtin.get_url:
+    url: "{{ devops_site_minikube_url }}"
+    dest: /usr/local/bin/minikube
+    mode: "0755"
+  when: devops_site_install_minikube | bool
+
+- name: Get latest stable kubectl version
+  ansible.builtin.uri:
+    url: "{{ devops_site_kubectl_version_url }}"
+    return_content: true
+  register: devops_site_kubectl_stable
+  when: devops_site_install_minikube | bool
+
+- name: Download kubectl binary
+  ansible.builtin.get_url:
+    url: "https://dl.k8s.io/release/{{ devops_site_kubectl_stable.content | trim }}/bin/linux/{{ devops_site_kubernetes_arch }}/kubectl"
+    dest: /usr/local/bin/kubectl
+    mode: "0755"
+  when: devops_site_install_minikube | bool
+
+- name: Show Minikube container note
+  ansible.builtin.debug:
+    msg: "Minikube and kubectl are installed. Starting a Minikube cluster inside these containers may require privileged containers and Docker access."
+  when: devops_site_install_minikube | bool
+
+- name: Make sure Apache web root exists
+  ansible.builtin.file:
+    path: "{{ devops_site_web_root }}"
+    state: directory
+    mode: "0755"
+
+- name: Deploy DevOps tips homepage from template
+  ansible.builtin.template:
+    src: devops_site.html.j2
+    dest: "{{ devops_site_index_path }}"
+    mode: "0644"
+  notify: Restart Apache
+
+- name: Start Apache service when service manager is available
+  ansible.builtin.service:
+    name: "{{ devops_site_service_name }}"
+    state: started
+    enabled: true
+  failed_when: false
+  when: devops_site_manage_service | bool

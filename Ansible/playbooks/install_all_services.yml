@@ -1,0 +1,157 @@
+---
+- name: Install PostgreSQL, web servers, Docker, app server tools, and Minikube
+  hosts: linux
+  become: true
+
+  vars:
+    app_user: appuser
+    app_dir: /opt/sample-app
+    minikube_arch: arm64
+    kubectl_arch: arm64
+
+  tasks:
+    - name: Update apt package cache
+      ansible.builtin.apt:
+        update_cache: true
+        cache_valid_time: 3600
+
+    - name: Install PostgreSQL database packages
+      ansible.builtin.apt:
+        name:
+          - postgresql
+          - postgresql-contrib
+          - python3-psycopg2
+        state: present
+
+    - name: Start PostgreSQL service when service manager is available
+      ansible.builtin.service:
+        name: postgresql
+        state: started
+        enabled: true
+      failed_when: false
+
+    - name: Install Nginx
+      ansible.builtin.apt:
+        name: nginx
+        state: present
+
+    - name: Create a simple Nginx index page
+      ansible.builtin.copy:
+        dest: /var/www/html/index.html
+        mode: "0644"
+        content: |
+          Nginx installed by Ansible on {{ inventory_hostname }}
+
+    - name: Start Nginx service when service manager is available
+      ansible.builtin.service:
+        name: nginx
+        state: started
+        enabled: true
+      failed_when: false
+
+    - name: Install Apache
+      ansible.builtin.apt:
+        name: apache2
+        state: present
+
+    - name: Create a simple Apache index page
+      ansible.builtin.copy:
+        dest: /var/www/html/index.html
+        mode: "0644"
+        content: |
+          Apache installed by Ansible on {{ inventory_hostname }}
+
+    - name: Start Apache service when service manager is available
+      ansible.builtin.service:
+        name: apache2
+        state: started
+        enabled: true
+      failed_when: false
+
+    - name: Install Docker and helper packages
+      ansible.builtin.apt:
+        name:
+          - ca-certificates
+          - curl
+          - gnupg
+          - docker.io
+          - docker-compose-v2
+        state: present
+
+    - name: Add ansible user to docker group
+      ansible.builtin.user:
+        name: ansible
+        groups: docker
+        append: true
+
+    - name: Start Docker service when service manager is available
+      ansible.builtin.service:
+        name: docker
+        state: started
+        enabled: true
+      failed_when: false
+
+    - name: Install app server packages
+      ansible.builtin.apt:
+        name:
+          - python3
+          - python3-venv
+          - python3-pip
+          - openjdk-17-jdk
+          - curl
+          - git
+          - unzip
+        state: present
+
+    - name: Create app user
+      ansible.builtin.user:
+        name: "{{ app_user }}"
+        shell: /bin/bash
+        create_home: true
+
+    - name: Create app directory
+      ansible.builtin.file:
+        path: "{{ app_dir }}"
+        state: directory
+        owner: "{{ app_user }}"
+        group: "{{ app_user }}"
+        mode: "0755"
+
+    - name: Create a simple app placeholder
+      ansible.builtin.copy:
+        dest: "{{ app_dir }}/README.txt"
+        owner: "{{ app_user }}"
+        group: "{{ app_user }}"
+        mode: "0644"
+        content: |
+          App server baseline installed by Ansible on {{ inventory_hostname }}.
+
+    - name: Install Minikube dependencies
+      ansible.builtin.apt:
+        name:
+          - conntrack
+          - socat
+          - apt-transport-https
+        state: present
+
+    - name: Download Minikube binary
+      ansible.builtin.get_url:
+        url: "https://storage.googleapis.com/minikube/releases/latest/minikube-linux-{{ minikube_arch }}"
+        dest: /usr/local/bin/minikube
+        mode: "0755"
+
+    - name: Download latest stable kubectl version file
+      ansible.builtin.uri:
+        url: https://dl.k8s.io/release/stable.txt
+        return_content: true
+      register: kubectl_stable
+
+    - name: Download kubectl binary
+      ansible.builtin.get_url:
+        url: "https://dl.k8s.io/release/{{ kubectl_stable.content | trim }}/bin/linux/{{ kubectl_arch }}/kubectl"
+        dest: /usr/local/bin/kubectl
+        mode: "0755"
+
+    - name: Show Minikube container note
+      ansible.builtin.debug:
+        msg: "Minikube is installed. Starting a cluster inside Docker containers may require privileged containers and extra Docker access."

@@ -1,0 +1,29 @@
+---
+- name: Install Apache web server
+  hosts: linux
+  become: true
+
+  tasks:
+    - name: Update apt package cache
+      ansible.builtin.apt:
+        update_cache: true
+        cache_valid_time: 3600
+
+    - name: Install Apache
+      ansible.builtin.apt:
+        name: apache2
+        state: present
+
+    - name: Create a simple Apache index page
+      ansible.builtin.copy:
+        dest: /var/www/html/index.html
+        mode: "0644"
+        content: |
+          Apache installed by Ansible on {{ inventory_hostname }}
+
+    - name: Start Apache service when service manager is available
+      ansible.builtin.service:
+        name: apache2
+        state: started
+        enabled: true
+      failed_when: false

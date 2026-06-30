@@ -1,0 +1,27 @@
+---
+- name: Install all lab services
+  hosts: linux
+  become: true
+
+  tasks:
+    - name: Show site playbook guidance
+      ansible.builtin.debug:
+        msg: "Run the individual playbooks when you want a specific service, or import this file after choosing which roles/services you want together."
+
+- name: Import PostgreSQL play
+  ansible.builtin.import_playbook: install_postgresql.yml
+
+- name: Import Nginx play
+  ansible.builtin.import_playbook: install_nginx.yml
+
+- name: Import Apache play
+  ansible.builtin.import_playbook: install_apache.yml
+
+- name: Import Docker play
+  ansible.builtin.import_playbook: install_docker.yml
+
+- name: Import app server play
+  ansible.builtin.import_playbook: install_app_server.yml
+
+- name: Import Minikube play
+  ansible.builtin.import_playbook: install_minikube.yml

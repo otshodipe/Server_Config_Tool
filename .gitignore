@@ -1,0 +1,12 @@
+.DS_Store
+
+# Secrets and local credentials
+Puppet/.env
+Ansible/ansible_key
+
+# Generated local Kubernetes connection file
+.kube-container/
+
+# Local Ansible cache/state
+.ansible/
+

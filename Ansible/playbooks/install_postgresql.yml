@@ -1,0 +1,25 @@
+---
+- name: Install PostgreSQL database server
+  hosts: linux
+  become: true
+
+  tasks:
+    - name: Update apt package cache
+      ansible.builtin.apt:
+        update_cache: true
+        cache_valid_time: 3600
+
+    - name: Install PostgreSQL packages
+      ansible.builtin.apt:
+        name:
+          - postgresql
+          - postgresql-contrib
+          - python3-psycopg2
+        state: present
+
+    - name: Start PostgreSQL service when service manager is available
+      ansible.builtin.service:
+        name: postgresql
+        state: started
+        enabled: true
+      failed_when: false

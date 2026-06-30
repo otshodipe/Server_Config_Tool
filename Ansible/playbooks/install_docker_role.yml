@@ -1,0 +1,7 @@
+---
+- name: Install Docker using Galaxy role
+  hosts: linux
+  become: true
+
+  roles:
+    - bsmeding.docker

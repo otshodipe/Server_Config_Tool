@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>DevOps Tips Lab</title>
+  <style>
+    body {
+      margin: 0;
+      font-family: Arial, sans-serif;
+      background: #f4f7fb;
+      color: #172033;
+      line-height: 1.6;
+    }
+
+    header {
+      background: #172033;
+      color: white;
+      padding: 40px 24px;
+      text-align: center;
+    }
+
+    main {
+      max-width: 900px;
+      margin: 0 auto;
+      padding: 32px 24px;
+    }
+
+    section {
+      background: white;
+      border: 1px solid #d8e0ec;
+      border-radius: 8px;
+      margin-bottom: 20px;
+      padding: 24px;
+    }
+
+    h1,
+    h2 {
+      margin-top: 0;
+    }
+
+    ul {
+      padding-left: 22px;
+    }
+
+    .host {
+      color: #53627a;
+      font-size: 14px;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>DevOps Tips Lab</h1>
+    <p>Deployed with Ansible on {{ inventory_hostname }}</p>
+  </header>
+
+  <main>
+    <section>
+      <h2>What is DevOps?</h2>
+      <p>
+        DevOps is a way of working that brings development, operations,
+        automation, testing, monitoring, and continuous improvement together.
+        The goal is to deliver reliable software faster and with fewer surprises.
+      </p>
+    </section>
+
+    <section>
+      <h2>Useful DevOps Tips</h2>
+      <ul>
+        <li>Automate repeated tasks so they can be tested and reused.</li>
+        <li>Use version control for code, scripts, configuration, and infrastructure.</li>
+        <li>Keep deployments small, predictable, and easy to roll back.</li>
+        <li>Monitor logs, metrics, and service health before users report problems.</li>
+        <li>Document commands and fixes while they are still fresh.</li>
+        <li>Use SSH keys instead of passwords for safer server access.</li>
+        <li>Practice with labs so tools like Linux, Docker, and Ansible become familiar.</li>
+      </ul>
+    </section>
+
+    <section>
+      <h2>Tools in This Lab</h2>
+      <p>
+        This website is running on Apache inside Linux containers.
+        Ansible copied this HTML file to each machine using SSH and sudo.
+      </p>
+      <p class="host">Server: {{ inventory_hostname }}</p>
+    </section>
+  </main>
+</body>
+</html>

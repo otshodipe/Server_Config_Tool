@@ -1,0 +1,81 @@
+services:
+  puppet:
+    image: puppet/puppetserver:latest
+    container_name: puppet
+    hostname: puppet
+    environment:
+      PUPPETSERVER_JAVA_ARGS: "-Xms512m -Xmx512m"
+    ports:
+      - "8140:8140"
+    volumes:
+      - ../Puppet/manifests:/etc/puppetlabs/code/environments/production/manifests:ro
+      - ../Puppet/modules:/etc/puppetlabs/code/environments/production/modules:ro
+      - puppetserver_data:/etc/puppetlabs/puppet/ssl
+
+  linux1:
+    build: .
+    container_name: linux1
+    hostname: linux1
+    group_add:
+      - "0"
+    ports:
+      - "2221:22"
+      - "8081:80"
+    volumes:
+      - ./ansible_key.pub:/home/ansible/.ssh/authorized_keys:ro
+      - /var/run/docker.sock:/var/run/docker.sock
+
+  linux2:
+    build: .
+    container_name: linux2
+    hostname: linux2
+    group_add:
+      - "0"
+    ports:
+      - "2222:22"
+      - "8082:80"
+    volumes:
+      - ./ansible_key.pub:/home/ansible/.ssh/authorized_keys:ro
+      - /var/run/docker.sock:/var/run/docker.sock
+
+  linux3:
+    build: .
+    container_name: linux3
+    hostname: linux3
+    group_add:
+      - "0"
+    ports:
+      - "2223:22"
+      - "8083:80"
+    volumes:
+      - ./ansible_key.pub:/home/ansible/.ssh/authorized_keys:ro
+      - /var/run/docker.sock:/var/run/docker.sock
+
+  linux4:
+    build: .
+    container_name: linux4
+    hostname: linux4
+    group_add:
+      - "0"
+    ports:
+      - "2224:22"
+      - "8084:80"
+    volumes:
+      - ./ansible_key.pub:/home/ansible/.ssh/authorized_keys:ro
+      - /var/run/docker.sock:/var/run/docker.sock
+
+  linux5:
+    build: .
+    container_name: linux5
+    hostname: linux5
+    group_add:
+      - "0"
+    ports:
+      - "2225:22"
+      - "8085:80"
+    volumes:
+      - ./ansible_key.pub:/home/ansible/.ssh/authorized_keys:ro
+      - /var/run/docker.sock:/var/run/docker.sock
+
+volumes:
+  puppetserver_data:

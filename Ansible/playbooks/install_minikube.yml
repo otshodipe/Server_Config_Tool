@@ -1,0 +1,46 @@
+---
+- name: Install Minikube and kubectl
+  hosts: linux
+  become: true
+
+  vars:
+    minikube_arch: arm64
+    kubectl_arch: arm64
+
+  tasks:
+    - name: Update apt package cache
+      ansible.builtin.apt:
+        update_cache: true
+        cache_valid_time: 3600
+
+    - name: Install Minikube dependencies
+      ansible.builtin.apt:
+        name:
+          - ca-certificates
+          - curl
+          - conntrack
+          - socat
+          - apt-transport-https
+        state: present
+
+    - name: Download Minikube binary
+      ansible.builtin.get_url:
+        url: "https://storage.googleapis.com/minikube/releases/latest/minikube-linux-{{ minikube_arch }}"
+        dest: /usr/local/bin/minikube
+        mode: "0755"
+
+    - name: Download latest stable kubectl version file
+      ansible.builtin.uri:
+        url: https://dl.k8s.io/release/stable.txt
+        return_content: true
+      register: kubectl_stable
+
+    - name: Download kubectl binary
+      ansible.builtin.get_url:
+        url: "https://dl.k8s.io/release/{{ kubectl_stable.content | trim }}/bin/linux/{{ kubectl_arch }}/kubectl"
+        dest: /usr/local/bin/kubectl
+        mode: "0755"
+
+    - name: Show Minikube container note
+      ansible.builtin.debug:
+        msg: "Minikube is installed. Starting a cluster inside Docker containers may require privileged containers and extra Docker access."

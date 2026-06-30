@@ -1,0 +1,49 @@
+---
+- name: Install app server baseline
+  hosts: linux
+  become: true
+
+  vars:
+    app_user: appuser
+    app_dir: /opt/sample-app
+
+  tasks:
+    - name: Update apt package cache
+      ansible.builtin.apt:
+        update_cache: true
+        cache_valid_time: 3600
+
+    - name: Install common app server packages
+      ansible.builtin.apt:
+        name:
+          - python3
+          - python3-venv
+          - python3-pip
+          - openjdk-17-jdk
+          - curl
+          - git
+          - unzip
+        state: present
+
+    - name: Create app user
+      ansible.builtin.user:
+        name: "{{ app_user }}"
+        shell: /bin/bash
+        create_home: true
+
+    - name: Create app directory
+      ansible.builtin.file:
+        path: "{{ app_dir }}"
+        state: directory
+        owner: "{{ app_user }}"
+        group: "{{ app_user }}"
+        mode: "0755"
+
+    - name: Create a simple app placeholder
+      ansible.builtin.copy:
+        dest: "{{ app_dir }}/README.txt"
+        owner: "{{ app_user }}"
+        group: "{{ app_user }}"
+        mode: "0644"
+        content: |
+          App server baseline installed by Ansible on {{ inventory_hostname }}.
