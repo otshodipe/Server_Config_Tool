@@ -1,0 +1,38 @@
+pipeline {
+  agent any
+
+  environment {
+    ANSIBLE_HOST_KEY_CHECKING = 'False'
+    LAB_DIR = '/workspace/ansible-lab'
+  }
+
+  stages {
+    stage('Check Jenkins Tools') {
+      steps {
+        sh '''
+          ansible --version
+          ssh -V
+          curl --version | head -n 1
+        '''
+      }
+    }
+
+    stage('Check Lab Connectivity') {
+      steps {
+        sh '''
+          cd "$LAB_DIR"
+          ./jenkins/check_lab_connections.sh
+        '''
+      }
+    }
+
+    stage('Ansible Ping Containers') {
+      steps {
+        sh '''
+          cd "$LAB_DIR"
+          ansible -i jenkins/inventory.ini linux -m ping
+        '''
+      }
+    }
+  }
+}

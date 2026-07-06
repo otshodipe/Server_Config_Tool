@@ -1,0 +1,25 @@
+jenkins:
+  systemMessage: "Server Config Tool Jenkins uses Keycloak OIDC for browser login and Vault for secrets."
+  securityRealm:
+    oic:
+      clientId: "jenkins"
+      clientSecret: "${JENKINS_OIDC_CLIENT_SECRET}"
+      disableSslVerification: false
+      emailFieldName: "email"
+      fullNameFieldName: "name"
+      groupsFieldName: ""
+      logoutFromOpenidProvider: false
+      properties:
+        - escapeHatch:
+            group: "lab-full-access-users"
+            secret: "${JENKINS_ADMIN_PASSWORD}"
+            username: "${JENKINS_ADMIN_ID}"
+      sendScopesInTokenRequest: true
+      serverConfiguration:
+        wellKnown:
+          scopesOverride: "openid profile email"
+          wellKnownOpenIDConfigurationUrl: "${JENKINS_KEYCLOAK_WELL_KNOWN_URL}"
+      userNameField: "preferred_username"
+  authorizationStrategy:
+    loggedInUsersCanDoAnything:
+      allowAnonymousRead: false

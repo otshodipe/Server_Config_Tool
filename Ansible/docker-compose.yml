@@ -1,4 +1,40 @@
 services:
+  dns:
+    image: coredns/coredns:1.12.4
+    container_name: dns
+    hostname: dns
+    command: -conf /etc/coredns/Corefile
+    ports:
+      - "1053:53/tcp"
+      - "1053:53/udp"
+    volumes:
+      - ./dns/Corefile:/etc/coredns/Corefile:ro
+      - ./dns/hosts.lab:/etc/coredns/hosts.lab:ro
+    networks:
+      lab_net:
+        ipv4_address: 172.28.0.10
+
+  load_balancer:
+    image: nginx:alpine
+    container_name: load-balancer
+    hostname: load-balancer
+    dns:
+      - 172.28.0.10
+    ports:
+      - "8090:80"
+    volumes:
+      - ./load-balancer/nginx.conf:/etc/nginx/nginx.conf:ro
+    depends_on:
+      - dns
+      - linux1
+      - linux2
+      - linux3
+      - linux4
+      - linux5
+    networks:
+      lab_net:
+        ipv4_address: 172.28.0.20
+
   puppet:
     image: puppet/puppetserver:latest
     container_name: puppet
@@ -11,11 +47,373 @@ services:
       - ../Puppet/manifests:/etc/puppetlabs/code/environments/production/manifests:ro
       - ../Puppet/modules:/etc/puppetlabs/code/environments/production/modules:ro
       - puppetserver_data:/etc/puppetlabs/puppet/ssl
+    networks:
+      lab_net:
+        ipv4_address: 172.28.0.30
+
+  vault:
+    image: hashicorp/vault:1.19
+    container_name: vault
+    hostname: vault
+    cap_add:
+      - IPC_LOCK
+    dns:
+      - 172.28.0.10
+    entrypoint:
+      - vault
+    command:
+      - server
+      - -config=/vault/config/vault.hcl
+    environment:
+      VAULT_ADDR: http://127.0.0.1:8300
+    ports:
+      - "8200:8300"
+    volumes:
+      - ./vault/config/vault.hcl:/vault/config/vault.hcl:ro
+      - vault_data:/vault/file
+    depends_on:
+      - dns
+    networks:
+      lab_net:
+        ipv4_address: 172.28.0.90
+
+  vault_agent:
+    image: hashicorp/vault:1.19
+    container_name: vault-agent
+    hostname: vault-agent
+    entrypoint:
+      - vault
+    command:
+      - agent
+      - -config=/vault/agent/config.hcl
+    volumes:
+      - ./vault/agent/config.hcl:/vault/agent/config.hcl:ro
+      - ./vault/agent/templates:/vault/agent/templates:ro
+      - ./secrets/approle:/vault/approle:ro
+      - vault_rendered_secrets:/vault/secrets
+    depends_on:
+      - vault
+    networks:
+      lab_net:
+        ipv4_address: 172.28.0.91
+
+  prometheus:
+    image: prom/prometheus:v2.55.1
+    container_name: prometheus
+    hostname: prometheus
+    dns:
+      - 172.28.0.10
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --storage.tsdb.path=/prometheus
+      - --web.console.libraries=/usr/share/prometheus/console_libraries
+      - --web.console.templates=/usr/share/prometheus/consoles
+      - --web.enable-lifecycle
+    ports:
+      - "9090:9090"
+    volumes:
+      - ./monitoring/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - prometheus_data:/prometheus
+    depends_on:
+      - dns
+      - cadvisor
+      - blackbox_exporter
+      - postgres_exporter
+    networks:
+      lab_net:
+        ipv4_address: 172.28.0.60
+
+  jenkins:
+    build:
+      context: ./jenkins
+    container_name: jenkins
+    hostname: jenkins
+    dns:
+      - 172.28.0.10
+    environment:
+      ANSIBLE_HOST_KEY_CHECKING: "False"
+      JENKINS_KEYCLOAK_WELL_KNOWN_URL: "http://192.168.1.148:8089/realms/server-config-tool/.well-known/openid-configuration"
+    ports:
+      - "8086:8080"
+      - "50000:50000"
+    volumes:
+      - jenkins_data:/var/jenkins_home
+      - .:/workspace/ansible-lab:ro
+      - vault_rendered_secrets:/vault/secrets:ro
+    depends_on:
+      - dns
+      - linux1
+      - linux2
+      - linux3
+      - linux4
+      - linux5
+      - load_balancer
+      - vault
+      - vault_agent
+      - grafana
+      - prometheus
+      - loki
+    networks:
+      lab_net:
+        ipv4_address: 172.28.0.100
+
+  keycloak:
+    image: quay.io/keycloak/keycloak:latest
+    container_name: keycloak
+    hostname: keycloak
+    dns:
+      - 172.28.0.10
+    entrypoint:
+      - /bin/sh
+      - -c
+    command:
+      - |
+        while [ ! -s /vault/secrets/keycloak-admin-user ] || [ ! -s /vault/secrets/keycloak-admin-password ]; do sleep 1; done
+        export KEYCLOAK_ADMIN="$$(cat /vault/secrets/keycloak-admin-user)"
+        export KEYCLOAK_ADMIN_PASSWORD="$$(cat /vault/secrets/keycloak-admin-password)"
+        export KC_BOOTSTRAP_ADMIN_USERNAME="$$KEYCLOAK_ADMIN"
+        export KC_BOOTSTRAP_ADMIN_PASSWORD="$$KEYCLOAK_ADMIN_PASSWORD"
+        exec /opt/keycloak/bin/kc.sh start-dev --import-realm --hostname-strict=false
+    ports:
+      - "8089:8080"
+    volumes:
+      - keycloak_data:/opt/keycloak/data
+      - ./iam/keycloak:/opt/keycloak/data/import:ro
+      - vault_rendered_secrets:/vault/secrets:ro
+    depends_on:
+      - dns
+      - vault_agent
+    networks:
+      lab_net:
+        ipv4_address: 172.28.0.110
+
+  grafana:
+    image: grafana/grafana:11.1.0
+    container_name: grafana
+    hostname: grafana
+    dns:
+      - 172.28.0.10
+    entrypoint:
+      - /bin/sh
+      - -c
+    command:
+      - |
+        while [ ! -s /vault/secrets/grafana-admin-user ] || [ ! -s /vault/secrets/grafana-admin-password ] || [ ! -s /vault/secrets/grafana-oauth-client-secret ]; do sleep 1; done
+        export GF_SECURITY_ADMIN_USER="$$(cat /vault/secrets/grafana-admin-user)"
+        export GF_SECURITY_ADMIN_PASSWORD="$$(cat /vault/secrets/grafana-admin-password)"
+        export GF_AUTH_GENERIC_OAUTH_CLIENT_SECRET="$$(cat /vault/secrets/grafana-oauth-client-secret)"
+        exec /run.sh
+    environment:
+      GF_USERS_ALLOW_SIGN_UP: "false"
+      GF_SERVER_ROOT_URL: "http://localhost:3000"
+      GF_AUTH_GENERIC_OAUTH_ENABLED: "true"
+      GF_AUTH_GENERIC_OAUTH_NAME: "Keycloak"
+      GF_AUTH_GENERIC_OAUTH_ALLOW_SIGN_UP: "true"
+      GF_AUTH_GENERIC_OAUTH_CLIENT_ID: "grafana"
+      GF_AUTH_GENERIC_OAUTH_SCOPES: "openid profile email"
+      GF_AUTH_GENERIC_OAUTH_AUTH_URL: "http://localhost:8089/realms/server-config-tool/protocol/openid-connect/auth"
+      GF_AUTH_GENERIC_OAUTH_TOKEN_URL: "http://keycloak:8080/realms/server-config-tool/protocol/openid-connect/token"
+      GF_AUTH_GENERIC_OAUTH_API_URL: "http://keycloak:8080/realms/server-config-tool/protocol/openid-connect/userinfo"
+      GF_AUTH_GENERIC_OAUTH_ROLE_ATTRIBUTE_PATH: "'Admin'"
+      GF_AUTH_GENERIC_OAUTH_ROLE_ATTRIBUTE_STRICT: "false"
+    ports:
+      - "3000:3000"
+    volumes:
+      - grafana_data:/var/lib/grafana
+      - ./monitoring/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./monitoring/grafana/dashboards:/var/lib/grafana/dashboards:ro
+      - vault_rendered_secrets:/vault/secrets:ro
+    depends_on:
+      - prometheus
+      - vault_agent
+    networks:
+      lab_net:
+        ipv4_address: 172.28.0.61
+
+  loki:
+    image: grafana/loki:2.9.8
+    container_name: loki
+    hostname: loki
+    dns:
+      - 172.28.0.10
+    command:
+      - -config.file=/etc/loki/loki.yml
+    ports:
+      - "3100:3100"
+    volumes:
+      - ./logging/loki/loki.yml:/etc/loki/loki.yml:ro
+      - loki_data:/loki
+    depends_on:
+      - dns
+    networks:
+      lab_net:
+        ipv4_address: 172.28.0.80
+
+  promtail:
+    image: grafana/promtail:3.5.1
+    container_name: promtail
+    hostname: promtail
+    dns:
+      - 172.28.0.10
+    command:
+      - -config.file=/etc/promtail/promtail.yml
+      - -config.expand-env=true
+    environment:
+      LOKI_PUSH_URL: ${LOKI_PUSH_URL:-http://loki:3100/loki/api/v1/push}
+      PROMTAIL_SITE: ${PROMTAIL_SITE:-mac1}
+    ports:
+      - "9080:9080"
+    volumes:
+      - ./logging/promtail/promtail.yml:/etc/promtail/promtail.yml:ro
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+      - promtail_data:/tmp
+    depends_on:
+      - dns
+    networks:
+      lab_net:
+        ipv4_address: 172.28.0.81
+
+  cadvisor:
+    image: gcr.io/cadvisor/cadvisor:v0.49.2
+    container_name: cadvisor
+    hostname: cadvisor
+    privileged: true
+    dns:
+      - 172.28.0.10
+    ports:
+      - "8088:8080"
+    volumes:
+      - /:/rootfs:ro
+      - /var/run:/var/run:ro
+      - /sys:/sys:ro
+      - /var/lib/docker:/var/lib/docker:ro
+      - /dev/disk:/dev/disk:ro
+    depends_on:
+      - dns
+    networks:
+      lab_net:
+        ipv4_address: 172.28.0.62
+
+  blackbox_exporter:
+    image: prom/blackbox-exporter:v0.25.0
+    container_name: blackbox-exporter
+    hostname: blackbox-exporter
+    dns:
+      - 172.28.0.10
+    command:
+      - --config.file=/etc/blackbox_exporter/config.yml
+    ports:
+      - "9115:9115"
+    volumes:
+      - ./monitoring/blackbox/blackbox.yml:/etc/blackbox_exporter/config.yml:ro
+    depends_on:
+      - dns
+      - load_balancer
+    networks:
+      lab_net:
+        ipv4_address: 172.28.0.63
+
+  postgres_exporter:
+    image: quay.io/prometheuscommunity/postgres-exporter:v0.15.0
+    container_name: postgres-exporter
+    hostname: postgres-exporter
+    dns:
+      - 172.28.0.10
+    entrypoint:
+      - /bin/sh
+      - -c
+    command:
+      - |
+        while [ ! -s /vault/secrets/postgres-exporter-dsn ]; do sleep 1; done
+        export DATA_SOURCE_NAME="$$(cat /vault/secrets/postgres-exporter-dsn)"
+        exec /bin/postgres_exporter
+    ports:
+      - "9187:9187"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      vault_agent:
+        condition: service_started
+    volumes:
+      - vault_rendered_secrets:/vault/secrets:ro
+    networks:
+      lab_net:
+        ipv4_address: 172.28.0.72
+
+  postgres:
+    image: postgres:16-alpine
+    container_name: postgres
+    hostname: postgres
+    dns:
+      - 172.28.0.10
+    entrypoint:
+      - /bin/sh
+      - -c
+    command:
+      - |
+        while [ ! -s /vault/secrets/postgres-user ] || [ ! -s /vault/secrets/postgres-password ] || [ ! -s /vault/secrets/postgres-db ]; do sleep 1; done
+        export POSTGRES_USER="$$(cat /vault/secrets/postgres-user)"
+        export POSTGRES_PASSWORD="$$(cat /vault/secrets/postgres-password)"
+        export POSTGRES_DB="$$(cat /vault/secrets/postgres-db)"
+        exec docker-entrypoint.sh postgres
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./database/init:/docker-entrypoint-initdb.d:ro
+      - vault_rendered_secrets:/vault/secrets:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U lab_admin -d lab_inventory"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    depends_on:
+      - dns
+      - vault_agent
+    networks:
+      lab_net:
+        ipv4_address: 172.28.0.70
+
+  pgadmin:
+    image: dpage/pgadmin4:8.14
+    container_name: pgadmin
+    hostname: pgadmin
+    dns:
+      - 172.28.0.10
+    entrypoint:
+      - /bin/sh
+      - -c
+    command:
+      - |
+        while [ ! -s /vault/secrets/pgadmin-email ] || [ ! -s /vault/secrets/pgadmin-password ]; do sleep 1; done
+        export PGADMIN_DEFAULT_EMAIL="$$(cat /vault/secrets/pgadmin-email)"
+        export PGADMIN_DEFAULT_PASSWORD="$$(cat /vault/secrets/pgadmin-password)"
+        export PGADMIN_CONFIG_SERVER_MODE="False"
+        export PGADMIN_CONFIG_MASTER_PASSWORD_REQUIRED="False"
+        exec /entrypoint.sh
+    ports:
+      - "5050:80"
+    volumes:
+      - pgadmin_data:/var/lib/pgadmin
+      - ./database/pgadmin/servers.json:/pgadmin4/servers.json:ro
+      - vault_rendered_secrets:/vault/secrets:ro
+    depends_on:
+      postgres:
+        condition: service_healthy
+      vault_agent:
+        condition: service_started
+    networks:
+      lab_net:
+        ipv4_address: 172.28.0.71
 
   linux1:
     build: .
     container_name: linux1
     hostname: linux1
+    dns:
+      - 172.28.0.10
+    depends_on:
+      - dns
     group_add:
       - "0"
     ports:
@@ -24,11 +422,18 @@ services:
     volumes:
       - ./ansible_key.pub:/home/ansible/.ssh/authorized_keys:ro
       - /var/run/docker.sock:/var/run/docker.sock
+    networks:
+      lab_net:
+        ipv4_address: 172.28.0.41
 
   linux2:
     build: .
     container_name: linux2
     hostname: linux2
+    dns:
+      - 172.28.0.10
+    depends_on:
+      - dns
     group_add:
       - "0"
     ports:
@@ -37,11 +442,18 @@ services:
     volumes:
       - ./ansible_key.pub:/home/ansible/.ssh/authorized_keys:ro
       - /var/run/docker.sock:/var/run/docker.sock
+    networks:
+      lab_net:
+        ipv4_address: 172.28.0.42
 
   linux3:
     build: .
     container_name: linux3
     hostname: linux3
+    dns:
+      - 172.28.0.10
+    depends_on:
+      - dns
     group_add:
       - "0"
     ports:
@@ -50,11 +462,18 @@ services:
     volumes:
       - ./ansible_key.pub:/home/ansible/.ssh/authorized_keys:ro
       - /var/run/docker.sock:/var/run/docker.sock
+    networks:
+      lab_net:
+        ipv4_address: 172.28.0.43
 
   linux4:
     build: .
     container_name: linux4
     hostname: linux4
+    dns:
+      - 172.28.0.10
+    depends_on:
+      - dns
     group_add:
       - "0"
     ports:
@@ -63,11 +482,18 @@ services:
     volumes:
       - ./ansible_key.pub:/home/ansible/.ssh/authorized_keys:ro
       - /var/run/docker.sock:/var/run/docker.sock
+    networks:
+      lab_net:
+        ipv4_address: 172.28.0.44
 
   linux5:
     build: .
     container_name: linux5
     hostname: linux5
+    dns:
+      - 172.28.0.10
+    depends_on:
+      - dns
     group_add:
       - "0"
     ports:
@@ -76,6 +502,25 @@ services:
     volumes:
       - ./ansible_key.pub:/home/ansible/.ssh/authorized_keys:ro
       - /var/run/docker.sock:/var/run/docker.sock
+    networks:
+      lab_net:
+        ipv4_address: 172.28.0.45
 
 volumes:
   puppetserver_data:
+  prometheus_data:
+  grafana_data:
+  postgres_data:
+  pgadmin_data:
+  loki_data:
+  promtail_data:
+  vault_data:
+  vault_rendered_secrets:
+  jenkins_data:
+  keycloak_data:
+
+networks:
+  lab_net:
+    ipam:
+      config:
+        - subnet: 172.28.0.0/24

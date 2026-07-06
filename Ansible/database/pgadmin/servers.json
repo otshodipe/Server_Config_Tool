@@ -1,0 +1,13 @@
+{
+  "Servers": {
+    "1": {
+      "Name": "Server Config Tool PostgreSQL",
+      "Group": "Lab",
+      "Host": "postgres",
+      "Port": 5432,
+      "MaintenanceDB": "lab_inventory",
+      "Username": "lab_admin",
+      "SSLMode": "prefer"
+    }
+  }
+}

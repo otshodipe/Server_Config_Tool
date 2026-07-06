@@ -1,0 +1,27 @@
+services:
+  vault:
+    profiles:
+      - mac1-only
+
+  vault_agent:
+    image: hashicorp/vault:1.19
+    container_name: vault-agent
+    hostname: vault-agent
+    entrypoint:
+      - vault
+    command:
+      - agent
+      - -config=/vault/agent/config.hcl
+    volumes:
+      - ./vault/agent/mac2/config.hcl:/vault/agent/config.hcl:ro
+      - ./vault/agent/mac2/templates:/vault/agent/templates:ro
+      - ./secrets/mac2-approle:/vault/approle:ro
+      - vault_rendered_secrets:/vault/secrets
+    depends_on: !reset
+      - dns
+    networks:
+      lab_net:
+        ipv4_address: 172.28.0.91
+
+volumes:
+  vault_rendered_secrets:

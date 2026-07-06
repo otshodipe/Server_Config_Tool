@@ -1,0 +1,1 @@
+{{- with secret "secret/data/server-config-tool/postgres-replication" -}}{{ .Data.data.username }}{{- end -}}

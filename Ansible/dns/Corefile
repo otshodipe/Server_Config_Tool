@@ -1,0 +1,12 @@
+. {
+  errors
+  log
+
+  hosts /etc/coredns/hosts.lab {
+    ttl 30
+    reload 5s
+    fallthrough
+  }
+
+  forward . 1.1.1.1 8.8.8.8
+}

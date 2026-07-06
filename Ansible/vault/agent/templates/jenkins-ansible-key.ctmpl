@@ -1,0 +1,1 @@
+{{- with secret "secret/data/server-config-tool/jenkins" -}}{{ .Data.data.ansible_private_key }}{{- end -}}

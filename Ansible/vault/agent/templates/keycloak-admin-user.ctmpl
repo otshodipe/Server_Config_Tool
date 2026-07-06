@@ -1,0 +1,1 @@
+{{- with secret "secret/data/server-config-tool/keycloak" -}}{{ .Data.data.admin_user }}{{- end -}}

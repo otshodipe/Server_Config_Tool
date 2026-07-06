@@ -1,0 +1,162 @@
+{
+  "realm": "server-config-tool",
+  "enabled": true,
+  "sslRequired": "none",
+  "displayName": "Server Config Tool Lab",
+  "registrationAllowed": false,
+  "loginWithEmailAllowed": true,
+  "duplicateEmailsAllowed": false,
+  "resetPasswordAllowed": true,
+  "roles": {
+    "realm": [
+      {
+        "name": "lab-full-access",
+        "description": "Full access role for the current lab phase."
+      },
+      {
+        "name": "lab-read-only",
+        "description": "Read-only access role for future app integrations."
+      },
+      {
+        "name": "deploy-application",
+        "description": "Can deploy applications through CI/CD."
+      },
+      {
+        "name": "view-monitoring",
+        "description": "Can view monitoring dashboards and logs."
+      },
+      {
+        "name": "manage-secrets",
+        "description": "Can manage secret workflows."
+      },
+      {
+        "name": "manage-database",
+        "description": "Can manage database workflows."
+      },
+      {
+        "name": "manage-ci-cd",
+        "description": "Can manage Jenkins and deployment pipelines."
+      },
+      {
+        "name": "manage-infrastructure",
+        "description": "Can manage infrastructure automation."
+      }
+    ]
+  },
+  "groups": [
+    {
+      "name": "lab-full-access-users",
+      "realmRoles": [
+        "lab-full-access",
+        "deploy-application",
+        "view-monitoring",
+        "manage-secrets",
+        "manage-database",
+        "manage-ci-cd",
+        "manage-infrastructure"
+      ]
+    },
+    {
+      "name": "lab-deployers",
+      "realmRoles": [
+        "deploy-application",
+        "view-monitoring"
+      ]
+    },
+    {
+      "name": "lab-viewers",
+      "realmRoles": [
+        "lab-read-only",
+        "view-monitoring"
+      ]
+    }
+  ],
+  "clients": [
+    {
+      "clientId": "grafana",
+      "name": "Grafana",
+      "enabled": true,
+      "protocol": "openid-connect",
+      "publicClient": false,
+      "standardFlowEnabled": true,
+      "directAccessGrantsEnabled": true,
+      "redirectUris": [
+        "http://localhost:3000/login/generic_oauth",
+        "http://grafana.lab:3000/login/generic_oauth"
+      ],
+      "webOrigins": [
+        "http://localhost:3000",
+        "http://grafana.lab:3000"
+      ]
+    },
+    {
+      "clientId": "jenkins",
+      "name": "Jenkins",
+      "enabled": true,
+      "protocol": "openid-connect",
+      "publicClient": false,
+      "standardFlowEnabled": true,
+      "directAccessGrantsEnabled": true,
+      "redirectUris": [
+        "http://localhost:8086/*",
+        "http://jenkins.lab:8080/*"
+      ],
+      "webOrigins": [
+        "http://localhost:8086",
+        "http://jenkins.lab:8080"
+      ]
+    },
+    {
+      "clientId": "lab-app",
+      "name": "Lab Website",
+      "enabled": true,
+      "protocol": "openid-connect",
+      "publicClient": true,
+      "standardFlowEnabled": true,
+      "directAccessGrantsEnabled": true,
+      "redirectUris": [
+        "http://localhost:8090/*",
+        "http://app.lab/*"
+      ],
+      "webOrigins": [
+        "http://localhost:8090",
+        "http://app.lab"
+      ]
+    }
+  ],
+  "users": [
+    {
+      "username": "lab-admin",
+      "enabled": true,
+      "emailVerified": true,
+      "firstName": "Lab",
+      "lastName": "Admin",
+      "email": "lab-admin@example.com",
+      "groups": [
+        "lab-full-access-users"
+      ]
+    },
+    {
+      "username": "lab-developer",
+      "enabled": true,
+      "emailVerified": true,
+      "firstName": "Lab",
+      "lastName": "Developer",
+      "email": "lab-developer@example.com",
+      "groups": [
+        "lab-full-access-users"
+      ]
+    },
+    {
+      "username": "lab-viewer",
+      "enabled": true,
+      "emailVerified": true,
+      "firstName": "Lab",
+      "lastName": "Viewer",
+      "email": "lab-viewer@example.com",
+      "groups": [
+        "lab-full-access-users"
+      ]
+    }
+  ]
+}

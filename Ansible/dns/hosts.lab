@@ -1,0 +1,21 @@
+172.28.0.10 dns.lab dns
+172.28.0.20 app.lab load-balancer.lab load-balancer load_balancer
+172.28.0.30 puppet.lab puppet
+172.28.0.60 prometheus.lab prometheus
+172.28.0.61 grafana.lab grafana
+172.28.0.62 cadvisor.lab cadvisor
+172.28.0.63 blackbox.lab blackbox-exporter blackbox_exporter
+172.28.0.70 postgres.lab postgres
+172.28.0.71 pgadmin.lab pgadmin
+172.28.0.72 postgres-exporter.lab postgres-exporter postgres_exporter
+172.28.0.80 loki.lab loki
+172.28.0.81 promtail.lab promtail
+172.28.0.100 jenkins.lab jenkins
+172.28.0.110 keycloak.lab iam.lab keycloak
+192.168.1.148 mac1.lab mac1-app.lab mac1-grafana.lab mac1-postgres.lab mac1-prometheus.lab mac1-pgadmin.lab mac1-loki.lab
+192.168.1.158 mac2.lab mac2-app.lab mac2-postgres.lab mac2-grafana.lab
+172.28.0.41 linux1.lab linux1
+172.28.0.42 linux2.lab linux2
+172.28.0.43 linux3.lab linux3
+172.28.0.44 linux4.lab linux4
+172.28.0.45 linux5.lab linux5

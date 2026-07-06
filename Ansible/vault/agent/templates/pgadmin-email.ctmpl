@@ -1,0 +1,1 @@
+{{- with secret "secret/data/server-config-tool/pgadmin" -}}{{ .Data.data.email }}{{- end -}}

@@ -1,12 +1,20 @@
 .DS_Store
 
+# Local dotfiles and scratch notes
+.*
+!.gitignore
+
 # Secrets and local credentials
 Puppet/.env
+Puppet/.token
+Ansible/.env
+Ansible/.env.vault
+Ansible/secrets/
 Ansible/ansible_key
+.token
 
 # Generated local Kubernetes connection file
 .kube-container/
 
 # Local Ansible cache/state
 .ansible/
-

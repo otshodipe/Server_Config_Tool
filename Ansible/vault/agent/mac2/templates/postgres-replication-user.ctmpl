@@ -1,0 +1,1 @@
+{{- with secret "secret/data/server-config-tool/mac2/postgres-replication" -}}{{ .Data.data.username }}{{- end -}}

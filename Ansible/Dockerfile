@@ -8,6 +8,7 @@ RUN apt-get update \
         conntrack \
         curl \
         iputils-ping \
+        less \
         openjdk-17-jdk \
         openssh-server \
         puppet \
@@ -15,6 +16,7 @@ RUN apt-get update \
         socat \
         sudo \
         vim \
+        w3m \
     && rm -rf /var/lib/apt/lists/*
 
 RUN cli_arch="$(dpkg --print-architecture)" \

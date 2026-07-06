@@ -1,0 +1,1 @@
+{{- with secret "secret/data/server-config-tool/mac2/postgres" -}}postgresql://{{ .Data.data.username }}:{{ .Data.data.password }}@postgres:5432/{{ .Data.data.database }}?sslmode=disable{{- end -}}

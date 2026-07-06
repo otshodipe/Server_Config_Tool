@@ -1,0 +1,14 @@
+---
+- name: Check Mac1 and Mac2 container access
+  hosts: linux
+  gather_facts: false
+
+  tasks:
+    - name: Show container hostname
+      ansible.builtin.command: hostname
+      changed_when: false
+      register: container_hostname
+
+    - name: Print host result
+      ansible.builtin.debug:
+        msg: "{{ inventory_hostname }} answered as {{ container_hostname.stdout }}"
